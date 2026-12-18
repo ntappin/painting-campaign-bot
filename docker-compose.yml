@@ -1,0 +1,111 @@
+# Runs the whole campaign bot on one machine (made for a Synology NAS with
+# Container Manager). Setup steps: deploy/nas/SETUP.md
+#
+# Put next to this file before starting:
+#   .env                          copy of .env.example, filled in
+#   secrets/service-account.json  Google service account key
+
+x-app: &app
+  build: .
+  image: painting-campaign-bot:latest
+  # Rebuild from the files in this folder on every start, so updated code
+  # is picked up. Unchanged code builds from cache in seconds.
+  pull_policy: build
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://painting:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/painting
+    GOOGLE_SERVICE_ACCOUNT_JSON: /run/secrets/service-account.json
+    WEB_PORT: "3000"
+  volumes:
+    - ./secrets/service-account.json:/run/secrets/service-account.json:ro
+  restart: unless-stopped
+  depends_on:
+    setup:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: painting
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: painting
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U painting -d painting"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Runs once on every start: updates the database tables, registers the
+  # slash commands and makes sure this year's season and challenges exist.
+  # All three are safe to repeat. DEMO_DATA=add|remove in .env adds or
+  # removes demo data (scripts/seed-demo.ts).
+  setup:
+    <<: *app
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "node dist/scripts/migrate.js &&
+             node dist/scripts/register-commands.js &&
+             node dist/scripts/seed-season.js $${SEASON_YEAR:-2027} $${CAMPAIGN_TZ:-UTC} &&
+             if [ -n \"$${DEMO_DATA:-}\" ]; then node dist/scripts/seed-demo.js \"$${DEMO_DATA}\" \"$${DEMO_DISCORD_ID:-}\" \"$${DEMO_NAME:-}\"; fi"
+
+  bot:
+    <<: *app
+    command: ["node", "dist/src/bot/index.js"]
+
+  sync:
+    <<: *app
+    command: ["node", "dist/src/sync/index.js"]
+
+  web:
+    <<: *app
+    command: ["node", "dist/src/web/server.js"]
+    ports:
+      - "${WEB_HOST_PORT:-3000}:3000"
+
+  # Makes the setup page reachable from the internet with Tailscale Funnel
+  # (free, no router changes). Needs TS_AUTHKEY in .env the first time.
+  # Using Synology's reverse proxy instead? Delete this block.
+  tunnel:
+    image: tailscale/tailscale:latest
+    hostname: ${TS_HOSTNAME:-paint}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: ${TS_HOSTNAME:-paint}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale:/var/lib/tailscale
+      - ./deploy/nas/tailscale-serve.json:/config/serve.json:ro
+    depends_on:
+      - web
+    restart: unless-stopped
+
+  # Saves a database copy to ./backups once a day and keeps the last 14.
+  backup:
+    image: postgres:17-alpine
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: >
+      sh -c 'while true; do
+               pg_dump -h db -U painting -d painting -Fc -f /backups/painting-$$(date +%F).dump &&
+               ls -1t /backups/painting-*.dump | tail -n +15 | xargs -r rm -f;
+               sleep 86400;
+             done'
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  tailscale:

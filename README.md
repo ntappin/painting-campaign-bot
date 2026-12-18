@@ -14,6 +14,8 @@ Member Google Sheets -> mapping UI -> sync every 15 min -> Postgres -> scoring -
 The bot only reads the database. It never reads sheets.
 
 ## Setup
+Running it on a Synology NAS with Docker? Follow [deploy/nas/SETUP.md](deploy/nas/SETUP.md) instead.
+
 1. `npm install`
 2. Copy `.env.example` to `.env` and fill it in.
 3. `npm run migrate` (applies `migrations/*.sql` once each)
