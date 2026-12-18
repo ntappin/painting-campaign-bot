@@ -101,6 +101,9 @@ async function log(i: ChatInputCommandInteraction, { pool }: Ctx, now: Date) {
   }
   const note = i.options.getString('note');
   const isLate = now >= c.endsAt;
+  if (isLate && !c.rules.lateEntries) {
+    return void (await i.reply(ephemeral('Entries closed at the deadline. You can still vote with `/vote`.')));
+  }
   const saved = await data.upsertEntry(pool, {
     challengeId: c.id, memberId: me.id, itemId, photoUrl: photo.url, note, isLate, now,
   });

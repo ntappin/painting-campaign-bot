@@ -17,8 +17,8 @@ export interface ChallengePlan {
 export const CALENDAR: readonly ChallengePlan[] = [
   {
     month: 1, kind: 'painting_comp', title: 'January Painting Competition',
-    howToWin: 'Enter one finished model with `/log entry`. Members vote 1-5 with `/vote`. Best average wins. Late entries still count.',
-    votingDays: 7,
+    howToWin: 'Enter one finished model with `/log entry`. Members vote 1-5 with `/vote`. Entries close at the deadline. Then 5 days of voting.',
+    votingDays: 5,
   },
   {
     month: 2, kind: 'backlog_burn', title: 'Backlog Burn',
@@ -39,7 +39,7 @@ export const CALENDAR: readonly ChallengePlan[] = [
   {
     month: 6, kind: 'speed_painting', title: 'Speed Painting Contest',
     howToWin: 'Take one primed model to Playable. Use `/log start` and `/log stop`, then `/log entry` with a photo. Time and votes both count.',
-    votingDays: 7,
+    votingDays: 5,
     rules: { timeWeight: 0.4 }, // quality 60, time 40 (decided Dec 18 2026)
   },
   {
@@ -48,8 +48,8 @@ export const CALENDAR: readonly ChallengePlan[] = [
   },
   {
     month: 8, kind: 'painting_comp', title: 'August Painting Competition',
-    howToWin: 'Enter one finished model with `/log entry`. Members vote 1-5 with `/vote`. Best average wins. Late entries still count.',
-    votingDays: 7,
+    howToWin: 'Enter one finished model with `/log entry`. Members vote 1-5 with `/vote`. Entries close at the deadline. Then 5 days of voting.',
+    votingDays: 5,
   },
   {
     month: 9, kind: 'table_time', title: 'Table Time',

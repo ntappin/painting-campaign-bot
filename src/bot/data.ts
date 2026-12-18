@@ -2,7 +2,7 @@
 import type pg from 'pg';
 import { LEADERBOARD_SQL } from '../scoring/run.js';
 import { rankLeaderboard, type ScoreParts } from '../scoring/score.js';
-import type { ChallengeKind } from '../scoring/challenges.js';
+import type { ChallengeKind, ChallengeRules } from '../scoring/challenges.js';
 
 type Db = pg.Pool | pg.PoolClient;
 
@@ -64,6 +64,7 @@ export interface ChallengeInfo {
   endsAt: Date;
   votingClosesAt: Date | null;
   status: string;
+  rules: ChallengeRules;
 }
 
 function toChallenge(r: any): ChallengeInfo {
@@ -77,10 +78,11 @@ function toChallenge(r: any): ChallengeInfo {
     endsAt: new Date(r.ends_at),
     votingClosesAt: r.voting_closes_at ? new Date(r.voting_closes_at) : null,
     status: r.status,
+    rules: (r.rules ?? {}) as ChallengeRules,
   };
 }
 
-const CHALLENGE_COLS = `id, season_year, month, kind, title, starts_at, ends_at, voting_closes_at, status`;
+const CHALLENGE_COLS = `id, season_year, month, kind, title, starts_at, ends_at, voting_closes_at, status, rules`;
 
 /** Challenges running now, entries or voting still open. Newest first. */
 export async function liveChallenges(db: Db, now = new Date()): Promise<ChallengeInfo[]> {

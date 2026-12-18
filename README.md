@@ -97,7 +97,7 @@ Score (max 400, 100 per part):
 Challenge winners (`src/scoring/challenges.ts`, settings in `challenges.rules`):
 | Kind | Winner |
 |---|---|
-| painting_comp (Jan, Aug) | best average vote; ties: more votes, then earlier entry. Late entries count. `minVotes` (default 1) |
+| painting_comp (Jan, Aug) | best average vote; ties: more votes, then earlier entry. Entries close at the deadline, then 5 days of voting (`lateEntries: true` keeps entries open during voting). `minVotes` (default 1) |
 | backlog_burn (Feb) | biggest gain in completion % over the month |
 | progress_check (Mar, Nov) | most models taken to Playable since the season start |
 | basing (Apr) | 2 pts per model reaching Bases textured, 3 per Bases playable |

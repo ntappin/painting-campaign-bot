@@ -128,6 +128,17 @@ describe.skipIf(!url)('bot handlers', () => {
     expect(lb.sent[0].content).toContain('Leaderboard');
   });
 
+  it('closes entries at the deadline but keeps voting open', async () => {
+    const photo = { url: 'https://cdn/late.png', name: 'late.png', contentType: 'image/png' };
+    const later = { pool, now: () => new Date(`${YEAR}-02-03T12:00:00Z`) };
+    const e = fake('log', discord('Ben'), { sub: 'entry', photo });
+    await handleCommand(e.i, later);
+    expect(e.sent[0].content).toMatch(/Entries closed/);
+    const c = fake('challenge', discord('Ben'));
+    await handleCommand(c.i, later);
+    expect(c.sent[0].content).toContain('Entries are closed.');
+  });
+
   it('only runs the timer in the speed contest', async () => {
     const t = fake('log', discord('Ana'), { sub: 'start' });
     await handleCommand(t.i, ctx());

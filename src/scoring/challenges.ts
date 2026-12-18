@@ -21,6 +21,8 @@ export interface ChallengeRules {
   timeWeight?: number;
   /** Movement challenges: override the stage a model must reach. */
   stage?: StageId;
+  /** painting_comp / speed_painting: take entries after the deadline, during voting. Default false. */
+  lateEntries?: boolean;
   /** fall_tournament: fewest models a new faction needs. Default 1. */
   minModels?: number;
 }
