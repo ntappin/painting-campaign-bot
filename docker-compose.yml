@@ -8,6 +8,9 @@
 x-app: &app
   build: .
   image: painting-campaign-bot:latest
+  # Rebuild from the files in this folder on every start, so updated code
+  # is picked up. Unchanged code builds from cache in seconds.
+  pull_policy: build
   env_file: .env
   environment:
     DATABASE_URL: postgres://painting:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/painting
