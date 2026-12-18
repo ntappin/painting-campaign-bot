@@ -102,7 +102,7 @@ Challenge winners (`src/scoring/challenges.ts`, settings in `challenges.rules`):
 | progress_check (Mar, Nov) | most models taken to Playable since the season start |
 | basing (Apr) | 2 pts per model reaching Bases textured, 3 per Bases playable |
 | priming / build / display_push | most models reaching Primed / Assembled / Display ready in the month |
-| speed_painting (Jun) | `timeWeight` (default 0.5) x time score + rest x vote score; fastest = 100 |
+| speed_painting (Jun) | `timeWeight` x time score + rest x vote score; fastest = 100. Seeded at 0.4 (quality 60, time 40); 0.5 if unset |
 | table_time (Sep to Dec) | most unique models played in `games_played` this season |
 | fall_tournament (Oct) | draft: everyone with a faction that had nothing Playable on Jan 1 and is now all Playable |
 Models added to a sheet mid-month start from the stage they were first seen at,

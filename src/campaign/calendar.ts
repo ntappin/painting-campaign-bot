@@ -40,7 +40,7 @@ export const CALENDAR: readonly ChallengePlan[] = [
     month: 6, kind: 'speed_painting', title: 'Speed Painting Contest',
     howToWin: 'Take one primed model to Playable. Use `/log start` and `/log stop`, then `/log entry` with a photo. Time and votes both count.',
     votingDays: 7,
-    rules: { timeWeight: 0.5 },
+    rules: { timeWeight: 0.4 }, // quality 60, time 40 (decided Dec 18 2026)
   },
   {
     month: 7, kind: 'build', title: 'Build Month',
