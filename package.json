@@ -1,0 +1,37 @@
+{
+  "name": "painting-campaign-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Discord bot and sheet sync for the 2027 painting campaign",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/bot/index.ts",
+    "start": "node dist/bot/index.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "migrate": "tsx scripts/migrate.ts",
+    "register-commands": "tsx scripts/register-commands.ts",
+    "sync": "tsx src/sync/index.ts",
+    "web": "tsx src/web/server.ts",
+    "test": "vitest run",
+    "score": "tsx scripts/score.ts",
+    "seed-season": "tsx scripts/seed-season.ts"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "dotenv": "^18.0.10",
+    "googleapis": "^191.0.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

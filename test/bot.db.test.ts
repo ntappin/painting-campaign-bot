@@ -1,0 +1,136 @@
+// Drives the slash command handlers with fake interactions against Postgres.
+// Needs TEST_DATABASE_URL pointing at a migrated, throwaway database.
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { handleAutocomplete, handleCommand } from '../src/bot/handlers.js';
+import { runScoring } from '../src/scoring/run.js';
+
+const url = process.env.TEST_DATABASE_URL;
+const YEAR = 2032;
+const NOW = new Date(`${YEAR}-01-15T12:00:00Z`);
+
+type Opts = { sub?: string; strings?: Record<string, string | null>; ints?: Record<string, number | null>; photo?: any };
+
+function fake(commandName: string, userId: string, o: Opts = {}) {
+  const sent: any[] = [];
+  const i: any = {
+    commandName,
+    user: { id: userId },
+    replied: false,
+    options: {
+      getSubcommand: () => o.sub,
+      getString: (n: string) => o.strings?.[n] ?? null,
+      getInteger: (n: string) => o.ints?.[n] ?? null,
+      getAttachment: () => o.photo,
+      getFocused: () => ({ name: Object.keys(o.strings ?? {})[0], value: Object.values(o.strings ?? {})[0] ?? '' }),
+    },
+    reply: async (x: any) => {
+      sent.push(x);
+      return { resource: { message: { id: 'm1', channelId: 'c1', attachments: { first: () => ({ url: 'https://cdn/x.png' }) } } } };
+    },
+    followUp: async (x: any) => void sent.push(x),
+    respond: async (x: any) => void sent.push(x),
+  };
+  return { i, sent };
+}
+
+describe.skipIf(!url)('bot handlers', () => {
+  let pool: pg.Pool;
+  const ids: Record<string, string> = {};
+  const discord = (n: string) => `${YEAR}-${n}`;
+  const ctx = () => ({ pool, now: () => NOW });
+
+  beforeAll(async () => {
+    pool = new pg.Pool({ connectionString: url });
+    for (const sql of [
+      `delete from votes where entry_id in (select e.id from challenge_entries e join challenges c on c.id = e.challenge_id where c.season_year = $1)`,
+      `delete from challenge_results where challenge_id in (select id from challenges where season_year = $1)`,
+      `delete from challenge_entries where challenge_id in (select id from challenges where season_year = $1)`,
+      `delete from challenges where season_year = $1`,
+      `delete from score_snapshots where season_year = $1`,
+      `delete from season_members where season_year = $1`,
+      `delete from seasons where year = $1`,
+    ]) await pool.query(sql, [YEAR]);
+    await pool.query(`delete from members where discord_user_id like $1`, [`${YEAR}-%`]).catch(() => {});
+    await pool.query(
+      `insert into seasons (year, starts_on, ends_on, status) values ($1::int, make_date($1::int,1,1), make_date($1::int,12,31), 'active')`,
+      [YEAR],
+    );
+    for (const n of ['Ana', 'Ben']) {
+      const { rows } = await pool.query(
+        `insert into members (discord_user_id, display_name) values ($1, $2)
+         on conflict (discord_user_id) do update set display_name = excluded.display_name returning id`,
+        [discord(n), n],
+      );
+      ids[n] = rows[0].id;
+      await pool.query(`insert into season_members values ($1, $2)`, [YEAR, rows[0].id]);
+    }
+    const it = await pool.query(
+      `insert into backlog_items (member_id, row_key, name, faction, model_count, stage_id) values ($1, $2, 'Captain', 'Knights', 1, 9) returning id`,
+      [ids.Ana, `cap-${Date.now()}`],
+    );
+    ids.item = it.rows[0].id;
+    await pool.query(
+      `insert into challenges (season_year, month, kind, title, starts_at, ends_at, voting_closes_at)
+       values ($1, 1, 'painting_comp', 'January Painting Competition', $2, $3, $4)`,
+      [YEAR, `${YEAR}-01-01T00:00Z`, `${YEAR}-02-01T00:00Z`, `${YEAR}-02-08T00:00Z`],
+    );
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  it('turns away people who are not members', async () => {
+    const { i, sent } = fake('vote', 'stranger', { strings: { entry: 'x' }, ints: { score: 3 } });
+    await handleCommand(i, ctx());
+    expect(sent[0].content).toMatch(/not in the campaign/);
+  });
+
+  it('enters a photo, then lets others vote on it', async () => {
+    const photo = { url: 'https://cdn/orig.png', name: 'orig.png', contentType: 'image/png' };
+    const e = fake('log', discord('Ana'), { sub: 'entry', strings: { model: ids.item!, note: 'My captain' }, photo });
+    await handleCommand(e.i, ctx());
+    expect(e.sent[0].content).toContain('**Ana** entered **January Painting Competition**');
+    expect(e.sent[0].content).toContain('Entry #1 · Captain');
+    expect(e.sent[0].files[0].attachment).toBe(photo.url);
+    const row = await pool.query(`select discord_message_id, photo_url from challenge_entries where member_id = $1`, [ids.Ana]);
+    expect(row.rows[0]).toEqual({ discord_message_id: 'm1', photo_url: 'https://cdn/x.png' });
+
+    // Ana can't see her own entry in the picker; Ben can.
+    const acA = fake('vote', discord('Ana'), { strings: { entry: '' } });
+    await handleAutocomplete(acA.i, ctx());
+    expect(acA.sent[0]).toEqual([]);
+    const acB = fake('vote', discord('Ben'), { strings: { entry: '' } });
+    await handleAutocomplete(acB.i, ctx());
+    expect(acB.sent[0][0].name).toBe('#1 Ana · Captain');
+
+    const v = fake('vote', discord('Ben'), { strings: { entry: acB.sent[0][0].value }, ints: { score: 4 } });
+    await handleCommand(v.i, ctx());
+    expect(v.sent[0].content).toMatch(/Your 4 is in/);
+    expect(v.sent[0].flags).toBeDefined(); // private
+  });
+
+  it('rejects files that are not images', async () => {
+    const e = fake('log', discord('Ben'), { sub: 'entry', photo: { url: 'u', name: 'a.pdf', contentType: 'application/pdf' } });
+    await handleCommand(e.i, ctx());
+    expect(e.sent[0].content).toMatch(/attach a photo/);
+  });
+
+  it('shows the challenge leader and the leaderboard', async () => {
+    await runScoring(pool, NOW);
+    const c = fake('challenge', discord('Ben'));
+    await handleCommand(c.i, ctx());
+    expect(c.sent[0].content).toContain('🥇 Ana · 4 avg · 1 vote');
+    expect(c.sent[0].content).toContain('📸 1 entry so far');
+    const lb = fake('leaderboard', discord('Ben'));
+    await handleCommand(lb.i, ctx());
+    expect(lb.sent[0].content).toContain('Leaderboard');
+  });
+
+  it('only runs the timer in the speed contest', async () => {
+    const t = fake('log', discord('Ana'), { sub: 'start' });
+    await handleCommand(t.i, ctx());
+    expect(t.sent[0].content).toMatch(/Speed Painting Contest/);
+  });
+});
