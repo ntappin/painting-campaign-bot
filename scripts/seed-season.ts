@@ -6,7 +6,7 @@ import { closePool, getPool } from '../src/db.js';
 import { seasonChallenges } from '../src/campaign/calendar.js';
 
 const year = Number(process.argv[2] ?? 2027);
-const timeZone = process.argv[3] ?? process.env.CAMPAIGN_TZ ?? 'UTC';
+const timeZone = process.argv[3] ?? process.env.CAMPAIGN_TZ ?? 'America/Toronto';
 if (!Number.isInteger(year) || year < 2027) throw new Error('Give a year, 2027 or later.');
 new Intl.DateTimeFormat('en-US', { timeZone }); // throws on a bad zone
 
