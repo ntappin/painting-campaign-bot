@@ -173,16 +173,27 @@ describe('table time', () => {
   });
 });
 
-describe('fall tournament (draft)', () => {
-  it('needs a faction with nothing Playable at the start and all Playable now', () => {
-    const items = [
-      item('a', [['2026-12-01', 1, 10], ['2027-09-01', 8, 10]], { faction: 'Orks' }),
-      item('b', [['2026-12-01', 8, 10]], { faction: 'Elves' }), // painted last year
-      item('c', [['2026-12-01', 1, 10], ['2027-09-01', 8, 10]], { faction: 'Dwarfs' }),
-      item('c', [['2026-12-01', 1, 5]], { faction: 'dwarfs' }), // not done yet
+describe('fall tournament', () => {
+  it('ranks by the share of the army list painted this year', () => {
+    const entries = [
+      { id: 'ea', memberId: 'a', submittedAt: d('2027-10-10'), listModels: 40, paintedModels: 30 }, // 75%
+      { id: 'eb', memberId: 'b', submittedAt: d('2027-10-11'), listModels: 20, paintedModels: 20 }, // 100%
+      { id: 'ec', memberId: 'c', submittedAt: d('2027-10-09'), listModels: 80, paintedModels: 60 }, // 75%, bigger list
     ];
-    const r = computeChallenge(base('fall_tournament', { items, asOf: d('2027-10-15') }));
-    expect(r.map((x) => [x.memberId, x.rank])).toEqual([['a', 1]]);
-    expect(r[0]!.details).toEqual({ factions: ['Orks'] });
+    const r = computeChallenge(base('fall_tournament', { entries, asOf: d('2027-10-31') }));
+    expect(r.map((x) => [x.memberId, x.rank, x.score])).toEqual([
+      ['b', 1, 100],
+      ['c', 2, 75],
+      ['a', 3, 75],
+    ]);
+    expect(r[0]!.details).toEqual({ entryId: 'eb', pct: 100, painted: 20, models: 20 });
+  });
+  it('ignores entries without a list and caps painted at the list size', () => {
+    const entries = [
+      { id: 'ea', memberId: 'a', submittedAt: d('2027-10-10') },
+      { id: 'eb', memberId: 'b', submittedAt: d('2027-10-10'), listModels: 10, paintedModels: 99 },
+    ];
+    const r = computeChallenge(base('fall_tournament', { entries }));
+    expect(r.map((x) => [x.memberId, x.score])).toEqual([['b', 100]]);
   });
 });

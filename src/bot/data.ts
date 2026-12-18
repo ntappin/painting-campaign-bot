@@ -2,7 +2,7 @@
 import type pg from 'pg';
 import { LEADERBOARD_SQL } from '../scoring/run.js';
 import { rankLeaderboard, type ScoreParts } from '../scoring/score.js';
-import type { ChallengeKind } from '../scoring/challenges.js';
+import type { ChallengeKind, ChallengeRules } from '../scoring/challenges.js';
 
 type Db = pg.Pool | pg.PoolClient;
 
@@ -64,6 +64,7 @@ export interface ChallengeInfo {
   endsAt: Date;
   votingClosesAt: Date | null;
   status: string;
+  rules: ChallengeRules;
 }
 
 function toChallenge(r: any): ChallengeInfo {
@@ -77,10 +78,11 @@ function toChallenge(r: any): ChallengeInfo {
     endsAt: new Date(r.ends_at),
     votingClosesAt: r.voting_closes_at ? new Date(r.voting_closes_at) : null,
     status: r.status,
+    rules: (r.rules ?? {}) as ChallengeRules,
   };
 }
 
-const CHALLENGE_COLS = `id, season_year, month, kind, title, starts_at, ends_at, voting_closes_at, status`;
+const CHALLENGE_COLS = `id, season_year, month, kind, title, starts_at, ends_at, voting_closes_at, status, rules`;
 
 /** Challenges running now, entries or voting still open. Newest first. */
 export async function liveChallenges(db: Db, now = new Date()): Promise<ChallengeInfo[]> {
@@ -162,6 +164,28 @@ export async function upsertEntry(
   // A new photo is a new entry: old votes no longer apply.
   if (row.replaced) await db.query(`delete from votes where entry_id = $1`, [row.id]);
   return { id: row.id, replaced: row.replaced };
+}
+
+/** Fall tournament: save (or replace) a member's army list. */
+export async function upsertArmyList(
+  db: Db,
+  e: { challengeId: string; memberId: string; listText: string; listModels: number; paintedModels: number; now: Date },
+): Promise<{ id: string; replaced: boolean }> {
+  const { rows } = await db.query(
+    `insert into challenge_entries (challenge_id, member_id, list_text, list_models, painted_models, submitted_at)
+     values ($1, $2, $3, $4, $5, $6)
+     on conflict (challenge_id, member_id) do update
+       set list_text = excluded.list_text, list_models = excluded.list_models,
+           painted_models = excluded.painted_models, submitted_at = excluded.submitted_at
+     returning id, (xmax <> 0) as replaced`,
+    [e.challengeId, e.memberId, e.listText, e.listModels, e.paintedModels, e.now],
+  );
+  return { id: rows[0].id, replaced: rows[0].replaced };
+}
+
+/** The running fall tournament that still takes lists, if any. */
+export async function listChallenge(db: Db, now = new Date()): Promise<ChallengeInfo | null> {
+  return (await liveChallenges(db, now)).find((c) => c.kind === 'fall_tournament' && now < c.endsAt) ?? null;
 }
 
 export async function setEntryMessage(db: Db, entryId: string, channelId: string, messageId: string, photoUrl?: string) {

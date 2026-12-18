@@ -35,7 +35,7 @@ export function formatScore(kind: ChallengeKind, r: Pick<ResultRow, 'score' | 'd
     case 'basing':
       return `${r.score} pts`;
     case 'fall_tournament':
-      return (d.factions as string[]).join(', ');
+      return `${n1(r.score)}% painted this year · ${d.painted}/${d.models} models`;
     default:
       return `${r.score} model${r.score === 1 ? '' : 's'}`;
   }
@@ -52,7 +52,7 @@ export function formatChallenge(
   if (plan) out.push(plan.howToWin);
   if (now < c.endsAt) out.push(`⏰ Ends ${ts(c.endsAt)} (${ts(c.endsAt, 'R')})`);
   if (c.votingClosesAt) {
-    if (now >= c.endsAt) out.push(`⏰ Deadline passed. Late entries still count.`);
+    if (now >= c.endsAt) out.push(c.rules.lateEntries ? '⏰ Deadline passed. Late entries still count.' : '⏰ Entries are closed.');
     out.push(`🗳️ Voting ends ${ts(c.votingClosesAt)} (${ts(c.votingClosesAt, 'R')})`);
   }
   if (entryCount !== undefined) out.push(`📸 ${entryCount} entr${entryCount === 1 ? 'y' : 'ies'} so far`);

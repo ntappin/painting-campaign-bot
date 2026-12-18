@@ -17,8 +17,9 @@ export interface ChallengePlan {
 export const CALENDAR: readonly ChallengePlan[] = [
   {
     month: 1, kind: 'painting_comp', title: 'January Painting Competition',
-    howToWin: 'Enter one finished model with `/log entry`. Members vote 1-5 with `/vote`. Best average wins. Late entries still count.',
-    votingDays: 7,
+    howToWin: 'Enter one finished model with `/log entry` by the deadline. Then 5 days of voting with `/vote` (1-5). Best average wins. Late entries still count.',
+    votingDays: 5,
+    rules: { lateEntries: true },
   },
   {
     month: 2, kind: 'backlog_burn', title: 'Backlog Burn',
@@ -39,8 +40,8 @@ export const CALENDAR: readonly ChallengePlan[] = [
   {
     month: 6, kind: 'speed_painting', title: 'Speed Painting Contest',
     howToWin: 'Take one primed model to Playable. Use `/log start` and `/log stop`, then `/log entry` with a photo. Time and votes both count.',
-    votingDays: 7,
-    rules: { timeWeight: 0.5 },
+    votingDays: 5,
+    rules: { timeWeight: 0.4 }, // quality 60, time 40 (decided Dec 18 2026)
   },
   {
     month: 7, kind: 'build', title: 'Build Month',
@@ -48,8 +49,9 @@ export const CALENDAR: readonly ChallengePlan[] = [
   },
   {
     month: 8, kind: 'painting_comp', title: 'August Painting Competition',
-    howToWin: 'Enter one finished model with `/log entry`. Members vote 1-5 with `/vote`. Best average wins. Late entries still count.',
-    votingDays: 7,
+    howToWin: 'Enter one finished model with `/log entry` by the deadline. Then 5 days of voting with `/vote` (1-5). Best average wins. Late entries still count.',
+    votingDays: 5,
+    rules: { lateEntries: true },
   },
   {
     month: 9, kind: 'table_time', title: 'Table Time',
@@ -58,7 +60,7 @@ export const CALENDAR: readonly ChallengePlan[] = [
   },
   {
     month: 10, kind: 'fall_tournament', title: 'Hazardous Fall Tournament',
-    howToWin: 'Bring a new faction to Playable before the tournament. Rules and date to come.',
+    howToWin: 'Play the tournament, then post your army list with `/log list`. The higher the share of models you painted this year, the better. Date to come.',
   },
   {
     month: 11, kind: 'progress_check', title: 'Late-Year Check',

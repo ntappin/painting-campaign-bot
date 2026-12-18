@@ -13,7 +13,7 @@ const Env = z.object({
   // Run scoring inside the bot every SYNC_INTERVAL_MINUTES. Set false to use `npm run score` instead.
   RUN_SCORING: z.stringbool().default(true),
   // Club time zone for challenge start and end times (used by seed-season).
-  CAMPAIGN_TZ: z.string().default('UTC'),
+  CAMPAIGN_TZ: z.string().default('America/Toronto'),
 });
 
 export type Config = z.infer<typeof Env>;

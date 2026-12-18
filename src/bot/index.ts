@@ -2,7 +2,7 @@ import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
 import { loadConfig } from '../config.js';
 import { getPool } from '../db.js';
 import { scoreAndAnnounce } from './announce.js';
-import { handleAutocomplete, handleCommand } from './handlers.js';
+import { handleAutocomplete, handleCommand, handleModal } from './handlers.js';
 
 const config = loadConfig();
 const pool = getPool(config.DATABASE_URL);
@@ -28,8 +28,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
   try {
     if (interaction.isAutocomplete()) return await handleAutocomplete(interaction, { pool });
     if (interaction.isChatInputCommand()) return await handleCommand(interaction, { pool });
+    if (interaction.isModalSubmit()) return await handleModal(interaction, { pool });
   } catch (err) {
-    console.error(`/${'commandName' in interaction ? interaction.commandName : '?'} failed`, err);
+    console.error(`/${'commandName' in interaction ? interaction.commandName : 'modal'} failed`, err);
     if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
       await interaction.reply({ content: 'Something went wrong. Please try again soon.', flags: MessageFlags.Ephemeral }).catch(() => {});
     }
