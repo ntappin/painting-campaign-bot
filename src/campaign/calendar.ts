@@ -17,8 +17,9 @@ export interface ChallengePlan {
 export const CALENDAR: readonly ChallengePlan[] = [
   {
     month: 1, kind: 'painting_comp', title: 'January Painting Competition',
-    howToWin: 'Enter one finished model with `/log entry`. Members vote 1-5 with `/vote`. Entries close at the deadline. Then 5 days of voting.',
+    howToWin: 'Enter one finished model with `/log entry` by the deadline. Then 5 days of voting with `/vote` (1-5). Best average wins. Late entries still count.',
     votingDays: 5,
+    rules: { lateEntries: true },
   },
   {
     month: 2, kind: 'backlog_burn', title: 'Backlog Burn',
@@ -48,8 +49,9 @@ export const CALENDAR: readonly ChallengePlan[] = [
   },
   {
     month: 8, kind: 'painting_comp', title: 'August Painting Competition',
-    howToWin: 'Enter one finished model with `/log entry`. Members vote 1-5 with `/vote`. Entries close at the deadline. Then 5 days of voting.',
+    howToWin: 'Enter one finished model with `/log entry` by the deadline. Then 5 days of voting with `/vote` (1-5). Best average wins. Late entries still count.',
     votingDays: 5,
+    rules: { lateEntries: true },
   },
   {
     month: 9, kind: 'table_time', title: 'Table Time',
