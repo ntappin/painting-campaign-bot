@@ -23,14 +23,16 @@ export interface ChallengeRules {
   stage?: StageId;
   /** painting_comp / speed_painting: take entries after the deadline, during voting. Default false. */
   lateEntries?: boolean;
-  /** fall_tournament: fewest models a new faction needs. Default 1. */
-  minModels?: number;
 }
 
 export interface Entry {
   id: string;
   memberId: string;
   submittedAt: Date;
+  /** fall_tournament: models in the army list played. */
+  listModels?: number | null;
+  /** fall_tournament: of those, how many the member painted this year. */
+  paintedModels?: number | null;
 }
 export interface Vote {
   entryId: string;
@@ -317,30 +319,25 @@ function lastKnown(item: ItemHistory) {
 }
 
 /**
- * October (draft, rules TBD): a faction counts if none of its models were
- * Playable at the season start and all of them are Playable by asOf.
- * Everyone who qualifies shares rank 1 (score = 1).
+ * October: the share of models in the member's tournament army list that
+ * they painted this year. 0-100; higher wins. Ties: the bigger list.
  */
 function fallTournament(input: ChallengeInput): ChallengeScore[] {
-  const minModels = input.rules?.minModels ?? 1;
-  const out: ChallengeScore[] = [];
-  for (const [memberId, items] of byMember(input.items ?? [])) {
-    const factions = new Map<string, ItemHistory[]>();
-    for (const i of items) {
-      if (!i.faction) continue;
-      const key = i.faction.trim().toLowerCase();
-      factions.set(key, [...(factions.get(key) ?? []), i]);
-    }
-    const qualified: string[] = [];
-    for (const [, list] of factions) {
-      const wasPlayable = list.some((i) => (itemAt(i, input.seasonStart)?.stage ?? 0) >= 8);
-      const now = list.map((i) => itemAt(i, input.asOf)).filter((s) => s !== null);
-      const models = now.reduce((n, s) => n + s.modelCount, 0);
-      if (!wasPlayable && models >= minModels && now.every((s) => s.stage >= 8)) {
-        qualified.push(list[0]!.faction!);
-      }
-    }
-    out.push({ memberId, score: qualified.length > 0 ? 1 : 0, details: { factions: qualified } });
+  const latest = new Map<string, Entry>();
+  for (const e of input.entries ?? []) {
+    if (!e.listModels || e.listModels <= 0) continue;
+    const cur = latest.get(e.memberId);
+    if (!cur || e.submittedAt > cur.submittedAt) latest.set(e.memberId, e);
   }
-  return out;
+  return [...latest.values()].map((e) => {
+    const models = e.listModels!;
+    const painted = Math.min(Math.max(e.paintedModels ?? 0, 0), models);
+    const pct = round2((painted / models) * 100);
+    return {
+      memberId: e.memberId,
+      score: pct,
+      details: { entryId: e.id, pct, painted, models },
+      tiebreak: [models, -e.submittedAt.getTime()],
+    };
+  });
 }

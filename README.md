@@ -104,7 +104,7 @@ Challenge winners (`src/scoring/challenges.ts`, settings in `challenges.rules`):
 | priming / build / display_push | most models reaching Primed / Assembled / Display ready in the month |
 | speed_painting (Jun) | `timeWeight` x time score + rest x vote score; fastest = 100. Seeded at 0.4 (quality 60, time 40); 0.5 if unset |
 | table_time (Sep to Dec) | most unique models played in `games_played` this season |
-| fall_tournament (Oct) | draft: everyone with a faction that had nothing Playable on Jan 1 and is now all Playable |
+| fall_tournament (Oct) | % of models in the army list played that the member painted this year (`/log list`: paste list, models in list, models painted). Ties: bigger list. Points scale TBD |
 Models added to a sheet mid-month start from the stage they were first seen at,
 so adding already painted models earns nothing.
 
@@ -114,6 +114,7 @@ Commands:
 - `/log entry photo: [model:] [note:]`: enter the painting or speed contest.
   The bot reposts the photo. Entering again replaces the photo and clears its votes.
 - `/log start`, `/log stop`: speed contest timer (can pause and resume).
+- `/log list`: fall tournament army list (opens a form).
 - `/vote entry: score:`: 1-5, private, can be changed until voting ends. No self votes.
 - `/history [year:]`: Hall of Fame and monthly winners.
 - `/sheet`: private link to the sheet mapping page.

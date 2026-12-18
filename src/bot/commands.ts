@@ -17,6 +17,7 @@ export const commands = [
         )
         .addStringOption((o) => o.setName('note').setDescription('Short note (optional)').setMaxLength(200)),
     )
+    .addSubcommand((s) => s.setName('list').setDescription('Post the army list you played at the fall tournament'))
     .addSubcommand((s) => s.setName('start').setDescription('Start your speed painting timer'))
     .addSubcommand((s) => s.setName('stop').setDescription('Stop your speed painting timer')),
   new SlashCommandBuilder()

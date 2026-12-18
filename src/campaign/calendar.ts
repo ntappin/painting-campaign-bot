@@ -58,7 +58,7 @@ export const CALENDAR: readonly ChallengePlan[] = [
   },
   {
     month: 10, kind: 'fall_tournament', title: 'Hazardous Fall Tournament',
-    howToWin: 'Bring a new faction to Playable before the tournament. Rules and date to come.',
+    howToWin: 'Play the tournament, then post your army list with `/log list`. The higher the share of models you painted this year, the better. Date to come.',
   },
   {
     month: 11, kind: 'progress_check', title: 'Late-Year Check',

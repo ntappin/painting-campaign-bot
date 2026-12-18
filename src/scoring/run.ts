@@ -129,11 +129,14 @@ export async function updateChallenges(db: Db, season: Season, now = new Date())
     const votingClosesAt = c.voting_closes_at ? new Date(c.voting_closes_at) : null;
     const asOf = now < endsAt ? now : endsAt;
 
-    const needsItems = !['painting_comp', 'speed_painting'].includes(kind);
+    const needsItems = !['painting_comp', 'speed_painting', 'fall_tournament'].includes(kind);
     if (needsItems) items ??= await loadItemHistories(db, memberIds);
 
     // One query at a time: this may run on a single client in a transaction.
-    const entries = await db.query(`select id, member_id, submitted_at from challenge_entries where challenge_id = $1`, [c.id]);
+    const entries = await db.query(
+      `select id, member_id, submitted_at, list_models, painted_models from challenge_entries where challenge_id = $1`,
+      [c.id],
+    );
     const votes = await db.query(
       `select v.entry_id, v.score from votes v join challenge_entries e on e.id = v.entry_id
         where e.challenge_id = $1`,
@@ -154,7 +157,13 @@ export async function updateChallenges(db: Db, season: Season, now = new Date())
       rules: c.rules as ChallengeRules,
       memberIds,
       items: needsItems ? items : [],
-      entries: entries.rows.map((e) => ({ id: e.id, memberId: e.member_id, submittedAt: new Date(e.submitted_at) })),
+      entries: entries.rows.map((e) => ({
+        id: e.id,
+        memberId: e.member_id,
+        submittedAt: new Date(e.submitted_at),
+        listModels: e.list_models,
+        paintedModels: e.painted_models,
+      })),
       votes: votes.rows.map((v) => ({ entryId: v.entry_id, score: v.score })),
       timeLogs: timeLogs.rows.map((t) => ({
         memberId: t.member_id,

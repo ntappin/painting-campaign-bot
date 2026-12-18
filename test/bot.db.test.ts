@@ -2,7 +2,7 @@
 // Needs TEST_DATABASE_URL pointing at a migrated, throwaway database.
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { handleAutocomplete, handleCommand } from '../src/bot/handlers.js';
+import { ARMY_LIST_MODAL, handleAutocomplete, handleCommand, handleModal } from '../src/bot/handlers.js';
 import { runScoring } from '../src/scoring/run.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -24,6 +24,9 @@ function fake(commandName: string, userId: string, o: Opts = {}) {
       getAttachment: () => o.photo,
       getFocused: () => ({ name: Object.keys(o.strings ?? {})[0], value: Object.values(o.strings ?? {})[0] ?? '' }),
     },
+    fields: { getTextInputValue: (n: string) => o.strings?.[n] ?? '' },
+    customId: o.sub,
+    showModal: async (x: any) => void sent.push({ modal: x }),
     reply: async (x: any) => {
       sent.push(x);
       return { resource: { message: { id: 'm1', channelId: 'c1', attachments: { first: () => ({ url: 'https://cdn/x.png' }) } } } };
@@ -137,6 +140,36 @@ describe.skipIf(!url)('bot handlers', () => {
     const c = fake('challenge', discord('Ben'));
     await handleCommand(c.i, later);
     expect(c.sent[0].content).toContain('Entries are closed.');
+  });
+
+  it('takes a fall tournament army list through a form', async () => {
+    await pool.query(
+      `insert into challenges (season_year, month, kind, title, starts_at, ends_at)
+       values ($1, 10, 'fall_tournament', 'Hazardous Fall Tournament', $2, $3)`,
+      [YEAR, `${YEAR}-10-01T00:00Z`, `${YEAR}-11-01T00:00Z`],
+    );
+    const oct = { pool, now: () => new Date(`${YEAR}-10-20T12:00:00Z`) };
+    const open = fake('log', discord('Ben'), { sub: 'list' });
+    await handleCommand(open.i, oct);
+    expect(open.sent[0].modal.data.custom_id).toBe(ARMY_LIST_MODAL);
+
+    const bad = fake('modal', discord('Ben'), { sub: ARMY_LIST_MODAL, strings: { list: 'x', models: '10', painted: '12' } });
+    await handleModal(bad.i, oct);
+    expect(bad.sent[0].content).toMatch(/from 0 to 10/);
+
+    const ok = fake('modal', discord('Ben'), { sub: ARMY_LIST_MODAL, strings: { list: '++ Army ++', models: '40', painted: '30' } });
+    await handleModal(ok.i, oct);
+    expect(ok.sent[0].content).toContain('30 of 40 models painted this year · 75%');
+
+    await runScoring(pool, new Date(`${YEAR}-10-20T12:00:00Z`));
+    const c = fake('challenge', discord('Ana'));
+    await handleCommand(c.i, oct);
+    expect(c.sent[0].content).toContain('🥇 Ben · 75% painted this year · 30/40 models');
+
+    // Outside October the form does not open.
+    const early = fake('log', discord('Ben'), { sub: 'list' });
+    await handleCommand(early.i, ctx());
+    expect(early.sent[0].content).toMatch(/Army lists open/);
   });
 
   it('only runs the timer in the speed contest', async () => {

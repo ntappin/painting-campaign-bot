@@ -35,7 +35,7 @@ export function formatScore(kind: ChallengeKind, r: Pick<ResultRow, 'score' | 'd
     case 'basing':
       return `${r.score} pts`;
     case 'fall_tournament':
-      return (d.factions as string[]).join(', ');
+      return `${n1(r.score)}% painted this year · ${d.painted}/${d.models} models`;
     default:
       return `${r.score} model${r.score === 1 ? '' : 's'}`;
   }

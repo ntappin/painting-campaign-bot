@@ -166,6 +166,28 @@ export async function upsertEntry(
   return { id: row.id, replaced: row.replaced };
 }
 
+/** Fall tournament: save (or replace) a member's army list. */
+export async function upsertArmyList(
+  db: Db,
+  e: { challengeId: string; memberId: string; listText: string; listModels: number; paintedModels: number; now: Date },
+): Promise<{ id: string; replaced: boolean }> {
+  const { rows } = await db.query(
+    `insert into challenge_entries (challenge_id, member_id, list_text, list_models, painted_models, submitted_at)
+     values ($1, $2, $3, $4, $5, $6)
+     on conflict (challenge_id, member_id) do update
+       set list_text = excluded.list_text, list_models = excluded.list_models,
+           painted_models = excluded.painted_models, submitted_at = excluded.submitted_at
+     returning id, (xmax <> 0) as replaced`,
+    [e.challengeId, e.memberId, e.listText, e.listModels, e.paintedModels, e.now],
+  );
+  return { id: rows[0].id, replaced: rows[0].replaced };
+}
+
+/** The running fall tournament that still takes lists, if any. */
+export async function listChallenge(db: Db, now = new Date()): Promise<ChallengeInfo | null> {
+  return (await liveChallenges(db, now)).find((c) => c.kind === 'fall_tournament' && now < c.endsAt) ?? null;
+}
+
 export async function setEntryMessage(db: Db, entryId: string, channelId: string, messageId: string, photoUrl?: string) {
   await db.query(
     `update challenge_entries set discord_channel_id = $2, discord_message_id = $3, photo_url = coalesce($4, photo_url)

@@ -1,7 +1,12 @@
 import {
+  ActionRowBuilder,
   MessageFlags,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
   type AutocompleteInteraction,
   type ChatInputCommandInteraction,
+  type ModalSubmitInteraction,
 } from 'discord.js';
 import type pg from 'pg';
 import * as data from './data.js';
@@ -71,6 +76,11 @@ async function log(i: ChatInputCommandInteraction, { pool }: Ctx, now: Date) {
   const me = await data.memberByDiscordId(pool, i.user.id);
   if (!me) return void (await i.reply(ephemeral(NOT_A_MEMBER)));
   const sub = i.options.getSubcommand();
+  if (sub === 'list') {
+    const t = await data.listChallenge(pool, now);
+    if (!t) return void (await i.reply(ephemeral('Army lists open during the Hazardous Fall Tournament.')));
+    return void (await i.showModal(armyListModal()));
+  }
   const c = await data.entryChallenge(pool, now);
 
   if (sub === 'start' || sub === 'stop') {
@@ -165,6 +175,71 @@ async function sheet(i: ChatInputCommandInteraction, { pool }: Ctx) {
   await i.reply(
     ephemeral(`🔗 Your sheet setup page:\n${mappingLink(me.id)}\n-# Only you can see this. The link works for 24 hours.`),
   );
+}
+
+export const ARMY_LIST_MODAL = 'army-list';
+
+export function armyListModal(): ModalBuilder {
+  const row = (input: TextInputBuilder) => new ActionRowBuilder<TextInputBuilder>().addComponents(input);
+  return new ModalBuilder()
+    .setCustomId(ARMY_LIST_MODAL)
+    .setTitle('Fall tournament army list')
+    .addComponents(
+      row(
+        new TextInputBuilder()
+          .setCustomId('list')
+          .setLabel('Paste your list (text from your list app)')
+          .setStyle(TextInputStyle.Paragraph)
+          .setMaxLength(4000)
+          .setRequired(true),
+      ),
+      row(
+        new TextInputBuilder()
+          .setCustomId('models')
+          .setLabel('How many models are in the list?')
+          .setStyle(TextInputStyle.Short)
+          .setMaxLength(4)
+          .setRequired(true),
+      ),
+      row(
+        new TextInputBuilder()
+          .setCustomId('painted')
+          .setLabel('How many of them did you paint this year?')
+          .setStyle(TextInputStyle.Short)
+          .setMaxLength(4)
+          .setRequired(true),
+      ),
+    );
+}
+
+/** Reads a whole number from a modal field, or null. */
+export function wholeNumber(text: string): number | null {
+  const t = text.trim();
+  return /^\d{1,4}$/.test(t) ? Number(t) : null;
+}
+
+export async function handleModal(i: ModalSubmitInteraction, { pool, now: clock }: Ctx): Promise<void> {
+  if (i.customId !== ARMY_LIST_MODAL) return;
+  const now = clock?.() ?? new Date();
+  const me = await data.memberByDiscordId(pool, i.user.id);
+  if (!me) return void (await i.reply(ephemeral(NOT_A_MEMBER)));
+  const t = await data.listChallenge(pool, now);
+  if (!t) return void (await i.reply(ephemeral('Army lists are closed.')));
+  const models = wholeNumber(i.fields.getTextInputValue('models'));
+  const painted = wholeNumber(i.fields.getTextInputValue('painted'));
+  if (!models || models < 1) return void (await i.reply(ephemeral('Models in the list must be a whole number, 1 or more.')));
+  if (painted === null || painted > models) {
+    return void (await i.reply(ephemeral(`Painted this year must be a whole number from 0 to ${models}.`)));
+  }
+  const saved = await data.upsertArmyList(pool, {
+    challengeId: t.id, memberId: me.id, listText: i.fields.getTextInputValue('list'),
+    listModels: models, paintedModels: painted, now,
+  });
+  const pct = Math.round((painted / models) * 1000) / 10;
+  await i.reply({
+    content: `🛡️ **${me.displayName}** ${saved.replaced ? 'updated their' : 'posted an'} army list for **${t.title}**\n${painted} of ${models} models painted this year · ${pct}%`,
+    allowedMentions: { parse: [] },
+  });
 }
 
 export async function handleAutocomplete(i: AutocompleteInteraction, ctx: Ctx): Promise<void> {
