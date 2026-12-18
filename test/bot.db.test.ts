@@ -90,6 +90,21 @@ describe.skipIf(!url)('bot handlers', () => {
     expect(sent[0].content).toMatch(/not in the campaign/);
   });
 
+  it('lets a new player join with /sheet', async () => {
+    process.env.MAPPING_LINK_SECRET ??= 'test-secret-test-secret';
+    const { i, sent } = fake('sheet', discord('Cal'));
+    i.user.globalName = 'Cal';
+    await handleCommand(i, ctx());
+    expect(sent[0].content).toMatch(/\/map\?t=/);
+    const m = await pool.query(
+      `select m.display_name, sm.season_year from members m join season_members sm on sm.member_id = m.id where m.discord_user_id = $1`,
+      [discord('Cal')]);
+    expect(m.rows).toEqual([{ display_name: 'Cal', season_year: YEAR }]);
+    // Running it again doesn't add them twice.
+    await handleCommand(fake('sheet', discord('Cal')).i, ctx());
+    expect((await pool.query(`select count(*)::int as n from members where discord_user_id = $1`, [discord('Cal')])).rows[0].n).toBe(1);
+  });
+
   it('enters a photo, then lets others vote on it', async () => {
     const photo = { url: 'https://cdn/orig.png', name: 'orig.png', contentType: 'image/png' };
     const e = fake('log', discord('Ana'), { sub: 'entry', strings: { model: ids.item!, note: 'My captain' }, photo });

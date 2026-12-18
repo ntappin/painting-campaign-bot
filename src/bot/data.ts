@@ -19,6 +19,27 @@ export async function memberByDiscordId(db: Db, discordUserId: string): Promise<
   return rows[0] ? { id: rows[0].id, displayName: rows[0].display_name } : null;
 }
 
+/**
+ * Adds a player to the campaign, or brings back one who left, and puts them in
+ * every season that hasn't closed yet. Used by /sheet so players can join alone.
+ */
+export async function joinMember(db: Db, discordUserId: string, displayName: string): Promise<Member> {
+  const { rows } = await db.query(
+    `insert into members (discord_user_id, display_name) values ($1, $2)
+     on conflict (discord_user_id) do update set display_name = excluded.display_name, left_at = null
+     returning id, display_name`,
+    [discordUserId, displayName],
+  );
+  const id = rows[0].id as string;
+  await db.query(
+    `insert into season_members (season_year, member_id)
+     select year, $1 from seasons where status <> 'closed'
+     on conflict do nothing`,
+    [id],
+  );
+  return { id, displayName: rows[0].display_name };
+}
+
 /** The season the leaderboard shows: the newest one that is not upcoming. */
 export async function leaderboardYear(db: Db): Promise<number | null> {
   const { rows } = await db.query(`select year from seasons where status <> 'upcoming' order by year desc limit 1`);

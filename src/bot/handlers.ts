@@ -24,7 +24,7 @@ export interface Ctx {
   now?: () => Date;
 }
 
-const NOT_A_MEMBER = "You're not in the campaign yet. Ask an admin to add you and link your sheet.";
+const NOT_A_MEMBER = "You're not in the campaign yet. Run /sheet to join and link your sheet.";
 const ephemeral = (content: string) => ({ content, flags: MessageFlags.Ephemeral as const });
 
 export async function handleCommand(i: ChatInputCommandInteraction, ctx: Ctx): Promise<void> {
@@ -170,8 +170,9 @@ async function history(i: ChatInputCommandInteraction, { pool }: Ctx) {
 }
 
 async function sheet(i: ChatInputCommandInteraction, { pool }: Ctx) {
-  const me = await data.memberByDiscordId(pool, i.user.id);
-  if (!me) return void (await i.reply(ephemeral(NOT_A_MEMBER)));
+  // Running /sheet is how a player joins: it adds them if they're new.
+  const name = (i.member as { displayName?: string } | null)?.displayName ?? i.user.globalName ?? i.user.username ?? 'Player';
+  const me = await data.joinMember(pool, i.user.id, name);
   await i.reply(
     ephemeral(`🔗 Your sheet setup page:\n${mappingLink(me.id)}\n-# Only you can see this. The link works for 24 hours.`),
   );
