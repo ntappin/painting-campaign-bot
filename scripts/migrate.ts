@@ -1,10 +1,13 @@
 // Applies migrations/*.sql in name order, once each, each in a transaction.
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import 'dotenv/config';
 import { getPool, closePool } from '../src/db.js';
 
-const dir = join(import.meta.dirname, '..', 'migrations');
+// From scripts/ (tsx) the folder is one level up; from dist/scripts/ (built) it is two.
+const dir = [join(import.meta.dirname, '..', 'migrations'), join(import.meta.dirname, '..', '..', 'migrations')]
+  .find((d) => existsSync(d))!;
 const pool = getPool();
 
 await pool.query(`create table if not exists schema_migrations (

@@ -3,3 +3,5 @@ dist/
 .env
 *.json.key
 service-account*.json
+secrets/
+backups/

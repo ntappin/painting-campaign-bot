@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "tsx watch src/bot/index.ts",
-    "start": "node dist/bot/index.js",
+    "start": "node dist/src/bot/index.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "migrate": "tsx scripts/migrate.ts",
